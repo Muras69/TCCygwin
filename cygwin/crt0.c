@@ -19,6 +19,7 @@ typedef unsigned long long size_t;
 #define NULL ((void*)0)
 
 #define CW_USER_DATA 8
+#define CW_SYNC_WINENV 32
 #define SIZEOF_PER_PROCESS (41 * 8)
 
 extern int main(int argc, char **argv, char **env);
@@ -102,7 +103,8 @@ void mainCRTStartup(void){
 
   int _fmode;
 
-  struct per_process *u = (struct per_process *)cygwin_internal(CW_USER_DATA); 
+  struct per_process *u = (struct per_process *)cygwin_internal(CW_USER_DATA);
+  cygwin_internal(CW_SYNC_WINENV);
 
   u->magic_biscuit = sizeof(struct per_process);
 
