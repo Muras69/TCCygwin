@@ -33457,7 +33457,7 @@ static const char help2[] =
     ;
 static const char version[] =
     "tcc version ""0.9.28rc"
-    " ""2bf6920099689fb7b14f2e1beb42fa893e07bb2c"
+    " ""b7ae3b8f9aa993afbf320dd05a364be9078f4019"
     " ("
         "x86_64"
         " Windows"

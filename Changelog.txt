@@ -1,0 +1,64 @@
+======================================================================== CHANGELOG ========================================================================
+
+Date: 29.11.2026
+
+Changes:
+
+	- Updated the main tcc.c source file.
+	- Updated the x86_64-win32-tcc.exe bootstrap compiler.
+	- Updated crt0.c
+
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Snapshot:
+
+	2 reverts & 1 small fix (mob)
+
+Reference information:
+
+	Branch: mob 
+	Tree:   b7ae3b8f9aa993afbf320dd05a364be9078f4019
+	Source: https://repo.or.cz/tinycc.git/snapshot/79ba990875c3c316f8cd06672896063e38f40887.tar.gz
+
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Additional fix (crt0.c):
+
+A long-ignored issue, which I had known about from the very beginning but never actually got around to addressing. There were always other things to take care of, even though this one was relatively simple.
+
+Now it has finally started getting on my nerves, so it's time to make amends.
+
+The issue was that the Win32 environment was not properly synchronized with the Cygwin POSIX environment. In particular, PATH was not properly set to include the appropriate Cygwin installation directory containing cygwin1.dll and the corresponding mount-point directories such as /bin, /lib, etc.
+
+The Win32 environment is now synchronized with the Cygwin environment by default.
+
+TMP and TEMP are still allowed to retain their Windows-defined temporary directory paths. Applications can override PATH, TMP and TEMP individually using setenv() or putenv(), as needed.
+
+Note that subsequent changes made through setenv() or putenv() are not automatically reflected in the Win32 environment. To synchronize them, cygwin_internal(CW_SYNC_WINENV) must be called again.
+
+The following was added to crt0.c:
+
+	#define CW_SYNC_WINENV 32
+	cygwin_internal(CW_SYNC_WINENV);
+
+-----------------------------------------------------------------------------------------------------------------------------------------------------------
+
+Technical explanation:
+
+Restricted Win32 environment
+
+There is a restriction when calling Win32 API functions which require a fully set up application environment.
+
+Cygwin maintains its own environment in POSIX style. The Win32 environment is usually stripped to a bare minimum and is not kept in sync with the Cygwin POSIX environment.
+
+If a fully configured Win32 environment is required within a Cygwin process, the following call must be used:
+
+	#include <sys/cygwin.h>
+
+	cygwin_internal(CW_SYNC_WINENV);
+
+This synchronizes the Win32 environment with the Cygwin environment only once.
+
+Subsequent changes made through setenv() or putenv() are not automatically reflected in the Win32 environment. In such cases, the aforementioned cygwin_internal() call must be invoked again.
+
+===========================================================================================================================================================

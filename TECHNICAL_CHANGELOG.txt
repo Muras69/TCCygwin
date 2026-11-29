@@ -49,14 +49,14 @@ TinyCC and ensure compatibility with its implementation.
   1.2.  snapshot
 ----------------------------------------------------------------------
 
-Add PT_GNU_STACK segment if supported
+2 reverts & 1 small fix mob
 
 Reference information:
 
   Branch: mob
-  Tree: 2bf6920099689fb7b14f2e1beb42fa893e07bb2c
+  Tree: b7ae3b8f9aa993afbf320dd05a364be9078f4019
   Source:
-  https://repo.or.cz/tinycc.git/snapshot/772dc70df00f53461c526dddca42b63d1b7148c7.tar.gz
+  https://repo.or.cz/tinycc.git/snapshot/79ba990875c3c316f8cd06672896063e38f40887.tar.gz
 
 ----------------------------------------------------------------------
   1.3. pthread.h Modifications
