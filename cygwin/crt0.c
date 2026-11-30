@@ -1,3 +1,16 @@
+/*
+  created and modified 2026-09-15 by Przemysław Korcik (p.korcik@gmail.com)
+
+      Everything you need to launch the application from cygwin1.dll
+
+    Some parts have been combined and modified from the original files
+    and header files.
+
+   This software is a copyrighted work licensed under the terms of the
+   Cygwin license.  Please consult the file "CYGWIN_LICENSE" for
+   details.
+*/
+
 typedef int int32_t;
 typedef unsigned uint32_t;
 typedef unsigned long long uintptr_t;
@@ -6,6 +19,7 @@ typedef unsigned long long size_t;
 #define NULL ((void*)0)
 
 #define CW_USER_DATA 8
+#define CW_SYNC_WINENV 32
 #define SIZEOF_PER_PROCESS (41 * 8)
 
 extern int main(int argc, char **argv, char **env);
@@ -89,7 +103,11 @@ void mainCRTStartup(void){
 
   int _fmode;
 
-  struct per_process *u = (struct per_process *)cygwin_internal(CW_USER_DATA); 
+  struct per_process *u = (struct per_process *)cygwin_internal(CW_USER_DATA);
+
+#ifndef __TCC4CYG__
+  cygwin_internal(CW_SYNC_WINENV);
+#endif
 
   u->magic_biscuit = sizeof(struct per_process);
 
