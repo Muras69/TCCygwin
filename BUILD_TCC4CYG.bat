@@ -68,7 +68,7 @@ copy cygwin\INCLUDE_36UNDEF\stdnoreturn.h TCC4CYG-3.7.0-0.655\usr\include\tcc
 copy cygwin\INCLUDE_36UNDEF\varargs.h TCC4CYG-3.7.0-0.655\usr\include\tcc
 copy cygwin\INCLUDE_36UNDEF\stdatomic.h TCC4CYG-3.7.0-0.655\usr\include\tcc
 copy cygwin\INCLUDE_36UNDEF\tgmath.h TCC4CYG-3.7.0-0.655\usr\include\tcc
-copy cygwin\INCLUDE_36UNDEF\pthread.h TCC4CYG-3.7.0-0.655\usr\include\tcc
+copy cygwin\INCLUDE_37UNDEF\pthread.h TCC4CYG-3.7.0-0.655\usr\include\tcc
 copy cygwin\INCLUDE_36UNDEF\tcc\libtcc.h TCC4CYG-3.7.0-0.655\usr\include\tcc
 copy cygwin\INCLUDE_36UNDEF\tcc\tcc_libm.h TCC4CYG-3.7.0-0.655\usr\include\tcc
 
