@@ -1,5 +1,4 @@
-/*
-  created and modified 2026-09-15 by Przemysław Korcik (p.korcik@gmail.com)
+/* created and modified 2026-09-15 by Przemysław Korcik (p.korcik@gmail.com)
 
       Everything you need to launch the application from cygwin1.dll
 
@@ -8,21 +7,11 @@
 
    This software is a copyrighted work licensed under the terms of the
    Cygwin license.  Please consult the file "CYGWIN_LICENSE" for
-   details.
-*/
+   details. */
 
-typedef int int32_t;
-typedef unsigned uint32_t;
-typedef unsigned long long uintptr_t;
-typedef unsigned long long size_t;
+#include <stdint.h>
 
-#define NULL ((void*)0)
-
-#define CW_USER_DATA 8
-#define CW_SYNC_WINENV 32
-#define SIZEOF_PER_PROCESS (41 * 8)
-
-extern int main(int argc, char **argv, char **env);
+extern int main(int argc, char **argv);
 extern void _dll_crt0() __attribute__((dllimport)) __attribute__((noreturn));
 extern struct _reent *_impure_ptr __attribute__((dllimport));
 extern uintptr_t cygwin_internal(uint32_t, ...) __attribute__((dllimport));
@@ -31,10 +20,16 @@ extern void free(void *) __attribute__((dllimport));
 extern void *realloc(void *, size_t) __attribute__((dllimport));
 extern void *calloc(size_t, size_t) __attribute__((dllimport));
 extern int posix_memalign (void **, size_t, size_t) __attribute__((dllimport));
-extern void *GetModuleHandleA(const char *) __attribute__((dllimport));
+extern void* GetModuleHandleA(const char *) __attribute__((dllimport));
 extern int __cxa_atexit(void (*)(void*), void*, void*) __attribute__((dllimport));
 
-struct per_process_cxx_malloc;
+#define CW_USER_DATA 8
+#define SIZEOF_PER_PROCESS (41 * 8)
+
+typedef int (*MainFunc)(int argc, char *argv[], char **env);
+
+int __dynamically_loaded = 0;
+int _fmode;
 
 struct per_process
 {
@@ -70,8 +65,6 @@ struct per_process
 
   uintptr_t unused[7];
 
-  struct per_process_cxx_malloc *cxx_malloc;
-
   void *hmodule;
 
   uint32_t api_major;
@@ -91,32 +84,47 @@ struct per_process
 
 };
 
-/* _Static_assert(sizeof(struct per_process) == SIZEOF_PER_PROCESS, "struct per_process size mismatch"); */
-
 int atexit(void (*fn)(void)){
 
   return __cxa_atexit((void (*)(void*))fn, NULL, NULL);
 
 }
 
-void mainCRTStartup(void){
+void _pei386_runtime_relocator(){
+  
+  return;
 
-  int _fmode;
+}
 
-  struct per_process *u = (struct per_process *)cygwin_internal(CW_USER_DATA);
-  cygwin_internal(CW_SYNC_WINENV);
+void cygwin_premain0(int argc, char **argv, struct per_process *u);
+void cygwin_premain1(int argc, char **argv, struct per_process *u);
+void cygwin_premain2(int argc, char **argv, struct per_process *u);
+void cygwin_premain3(int argc, char **argv, struct per_process *u);
 
-  u->magic_biscuit = sizeof(struct per_process);
+int _cygwin_crt0_common(MainFunc f, struct per_process *u){
+
+  struct per_process *newu = (struct per_process *)cygwin_internal(CW_USER_DATA);
+
+  u = newu;   
+
+  u->magic_biscuit = SIZEOF_PER_PROCESS;
 
   u->dll_major = CYGWIN_VERSION_DLL_MAJOR;
+
   u->dll_minor = CYGWIN_VERSION_DLL_MINOR;
+
   u->api_major = CYGWIN_VERSION_API_MAJOR;
+
   u->api_minor = CYGWIN_VERSION_API_MINOR;
 
   _impure_ptr = u->impure_ptr;
 
-  u->main = main;
+  u->main = f;
 
+  u->premain[0] = cygwin_premain0;
+  u->premain[1] = cygwin_premain1;
+  u->premain[2] = cygwin_premain2;
+  u->premain[3] = cygwin_premain3;
   u->fmode_ptr = &_fmode;
 
   u->initial_sp = NULL;
@@ -129,6 +137,42 @@ void mainCRTStartup(void){
 
   u->hmodule = GetModuleHandleA(NULL);
 
+  _pei386_runtime_relocator(NULL);
+
+  return 1;
+
+}
+
+void cygwin_crt0(MainFunc f){
+
+  _cygwin_crt0_common(f, NULL);
   _dll_crt0();
+
+}
+
+void cygwin_premain0(int argc, char **argv, struct per_process *u){
+
+}
+
+void cygwin_premain1(int argc, char **argv, struct per_process *u){
+
+}
+
+void cygwin_premain2(int argc, char **argv, struct per_process *u){
+
+}
+
+void cygwin_premain3(int argc, char **argv, struct per_process *u){
+
+}
+
+void mainCRTStartup(void){
+
+  cygwin_crt0(main);
+
+  cygwin_premain0(0, NULL, NULL);
+  cygwin_premain1(0, NULL, NULL);
+  cygwin_premain2(0, NULL, NULL);
+  cygwin_premain3(0, NULL, NULL);
 
 }
