@@ -25951,7 +25951,7 @@ static const char version[] =
     " ""b7ae3b8f9aa993afbf320dd05a364be9078f4019"
     " ("
         "x86_64"
-        " Windows"
+        " Cygwin"
     ")\n"
     ;
 static void print_dirs(const char *msg, char **paths, int nb_paths)
