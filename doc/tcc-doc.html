@@ -571,8 +571,18 @@ executable, TCC also enables base relocation emission for Windows ASLR.
 <dd><p>Set DT_SYMBOLIC tag.
 </p>
 </dd>
+<dt><samp class="option">-Wl,-z,noexecstack</samp></dt>
+<dd><p>Emit a read/write <code class="code">PT_GNU_STACK</code> header for ELF executables and
+shared libraries.  This overrides executable stack requests in input
+objects and works even when no object has a <code class="code">.note.GNU-stack</code> section.
+</p>
+</dd>
 <dt><samp class="option">-Wl,-(no-)whole-archive</samp></dt>
 <dd><p>Turn on/off linking of all objects in archives.
+</p>
+</dd>
+<dt><samp class="option">-Wl,-version-script=version-scriptfile</samp></dt>
+<dd><p>Specify the name of a version script to the linker.
 </p>
 </dd>
 </dl>
@@ -832,9 +842,7 @@ works for structures and strings.
 emitted at the end of the compilation unit only if used.  The behavior
 of <code class="code">extern inline</code> depends on <samp class="option">-fgnu89-inline</samp> (see <a class="pxref" href="#Invoke">Command line invocation</a>).
 
-</li><li><code class="code">restrict</code> type qualifier. TCC retains the qualifier and checks
-that it is applied only to pointers to object or incomplete types. It is not
-currently used for alias analysis or optimization.
+</li><li><code class="code">restrict</code> keyword is ignored.
 </li></ul>
 
 </div>
