@@ -229,6 +229,12 @@ struct _reent
   struct _atexit _reserved_7;
   void (**_sig_func)(int);
 };
+extern signed long long read(int __fd, void *__buf, unsigned long long __nbyte);
+extern char *getcwd (char *__buf, unsigned long long __size);
+extern int unlink(const char *__path);
+extern long long lseek(int __fildes, long long __offset, int __whence);
+extern int close(int __fildes);
+extern int execvp(const char *__file, char *const __argv[]);
 extern struct _reent *_impure_ptr ;
 extern struct _reent _impure_data ;
   struct _reent * __getreent (void);
@@ -3509,6 +3515,7 @@ struct TCCState {
     unsigned char rdynamic;
     unsigned char symbolic;
     unsigned char znodelete;
+    unsigned char noexecstack;
     unsigned char filetype;
     unsigned char optimize;
     unsigned char option_pthread;
@@ -3550,6 +3557,7 @@ struct TCCState {
     unsigned section_align;
     char *tcc_lib_path;
     char *soname;
+    char *version_script;
     char *rpath;
     char *elfint;
     char *elf_entryname;
@@ -3606,6 +3614,7 @@ struct TCCState {
     Section *eh_frame_section;
     Section *eh_frame_hdr_section;
     unsigned long eh_start;
+    unsigned char eh_frame_ended;
     Section *stab_section;
     Section *dwarf_info_section;
     Section *dwarf_abbrev_section;
@@ -10513,8 +10522,10 @@ static int combine_types(CType *dest, SValue *op1, SValue *op2, int op)
                 type = *((pbt1 == 0) ? type1 : type2);
                 if (compatible)
                     pt = composite_array_bounds(&ct, pt1, pt2);
-                else
-                    pt = pointed_type(&type);
+                else {
+                    ct = *pointed_type(&type);
+                    pt = &ct;
+                }
                 if (quals & ~type_qualifiers(pt))
                     parse_btype_qualify(pt, quals);
                 if (pt->t != type.ref->type.t
@@ -14096,7 +14107,7 @@ static void init_assert(init_params *p, int offset)
 {
     if (p->sec ? !(nocode_wanted > 0) && offset > p->sec->data_offset
                : !nocode_wanted && offset > p->local_offset)
-        _tcc_error("internal compiler error in %s:%d: %s", __FUNCTION__,7689,"initializer overflow");
+        _tcc_error("internal compiler error in %s:%d: %s", __FUNCTION__,7687,"initializer overflow");
 }
 static void init_putz(init_params *p, unsigned long c, int size)
 {
@@ -15383,6 +15394,7 @@ struct _tccdbg {
     } dwarf_line;
     struct {
         int start;
+        int text_start;
         Sym *func;
         int line;
         int base_type_used[(sizeof (default_debug) / sizeof (default_debug[0]))];
@@ -15501,6 +15513,16 @@ static void dwarf_reloc(Section *s, int sym, int rel)
 {
     TCCState *s1 = s->s1;
     put_elf_reloca(s1->symtab_section, s, s->data_offset, rel, sym, 0);
+}
+static void dwarf_reloca(Section *s, int sym, int rel, Elf64_Addr addend, int size)
+{
+    TCCState *s1 = s->s1;
+    put_elf_reloca(s1->symtab_section, s, s->data_offset, rel, sym, addend);
+    addend = 0;
+    if (size == 8)
+        write64le(section_ptr_add((s), 8), (addend));
+    else
+        write32le(section_ptr_add((s), 4), (addend));
 }
 static void free_str(struct dwarf_str_hash **str)
 {
@@ -15756,17 +15778,18 @@ static void tcc_debug_start(TCCState *s1)
             }
             s1->dState->section_sym = dwarf_get_section_sym(s1->text_section);
             s1->dState->dwarf_info.start = s1->dwarf_info_section->data_offset;
+            s1->dState->dwarf_info.text_start = s1->text_section->data_offset;
             write32le(section_ptr_add((s1->dwarf_info_section), 4), (0));
             write16le(section_ptr_add((s1->dwarf_info_section), 2), (s1->dwarf));
             if (s1->dwarf >= 5) {
                 (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (DW_UT_compile));
                 (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (8));
-                dwarf_reloc(s1->dwarf_info_section, s1->dState->dwarf_sym.abbrev, 10);
-                write32le(section_ptr_add((s1->dwarf_info_section), 4), (start_abbrev));
+                dwarf_reloca(s1->dwarf_info_section, s1->dState->dwarf_sym.abbrev,
+                             10, start_abbrev, 4);
             }
             else {
-                dwarf_reloc(s1->dwarf_info_section, s1->dState->dwarf_sym.abbrev, 10);
-                write32le(section_ptr_add((s1->dwarf_info_section), 4), (start_abbrev));
+                dwarf_reloca(s1->dwarf_info_section, s1->dState->dwarf_sym.abbrev,
+                             10, start_abbrev, 4);
                 (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (8));
             }
             (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (1));
@@ -15774,11 +15797,11 @@ static void tcc_debug_start(TCCState *s1)
             (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (s1->cversion == 201112 ? DW_LANG_C11 : DW_LANG_C99));
             dwarf_line_strp(s1->dwarf_info_section, filename);
             dwarf_line_strp(s1->dwarf_info_section, buf);
-            dwarf_reloc(s1->dwarf_info_section, s1->dState->section_sym, 1);
-            write64le(section_ptr_add((s1->dwarf_info_section), 8), (ind));
+            dwarf_reloca(s1->dwarf_info_section, s1->dState->section_sym, 1,
+                         s1->dState->dwarf_info.text_start, 8);
             write64le(section_ptr_add((s1->dwarf_info_section), 8), (0));
-            dwarf_reloc(s1->dwarf_info_section, s1->dState->dwarf_sym.line, 10);
-            write32le(section_ptr_add((s1->dwarf_info_section), 4), (s1->dwarf_line_section->data_offset));
+            dwarf_reloca(s1->dwarf_info_section, s1->dState->dwarf_sym.line, 10,
+                         s1->dwarf_line_section->data_offset, 4);
             s1->dState->dwarf_line.start = s1->dwarf_line_section->data_offset;
             write32le(section_ptr_add((s1->dwarf_line_section), 4), (0));
             write16le(section_ptr_add((s1->dwarf_line_section), 2), (s1->dwarf));
@@ -15867,18 +15890,19 @@ static void tcc_debug_end(TCCState *s1)
 	(*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (0));
 	ptr = s1->dwarf_info_section->data + s1->dState->dwarf_info.start;
 	write32le(ptr, s1->dwarf_info_section->data_offset - s1->dState->dwarf_info.start - 4);
-	write32le(ptr + 25 + (s1->dwarf >= 5) + 8, text_size);
+	write32le(ptr + 25 + (s1->dwarf >= 5) + 8,
+		  text_size - s1->dState->dwarf_info.text_start);
 	start_aranges = s1->dwarf_aranges_section->data_offset;
 	write32le(section_ptr_add((s1->dwarf_aranges_section), 4), (0));
 	write16le(section_ptr_add((s1->dwarf_aranges_section), 2), (2));
-	dwarf_reloc(s1->dwarf_aranges_section, s1->dState->dwarf_sym.info, 10);
-	write32le(section_ptr_add((s1->dwarf_aranges_section), 4), (0));
+	dwarf_reloca(s1->dwarf_aranges_section, s1->dState->dwarf_sym.info, 10,
+		     s1->dState->dwarf_info.start, 4);
 	(*(uint8_t*)section_ptr_add((s1->dwarf_aranges_section), 1) = (8));
 	(*(uint8_t*)section_ptr_add((s1->dwarf_aranges_section), 1) = (0));
 	write32le(section_ptr_add((s1->dwarf_aranges_section), 4), (0));
-	dwarf_reloc(s1->dwarf_aranges_section, s1->dState->section_sym, 1);
-	write64le(section_ptr_add((s1->dwarf_aranges_section), 8), (0));
-	write64le(section_ptr_add((s1->dwarf_aranges_section), 8), (text_size));
+	dwarf_reloca(s1->dwarf_aranges_section, s1->dState->section_sym, 1,
+		     s1->dState->dwarf_info.text_start, 8);
+	write64le(section_ptr_add((s1->dwarf_aranges_section), 8), (text_size - s1->dState->dwarf_info.text_start));
 	write64le(section_ptr_add((s1->dwarf_aranges_section), 8), (0));
 	write64le(section_ptr_add((s1->dwarf_aranges_section), 8), (0));
 	ptr = s1->dwarf_aranges_section->data + start_aranges;
@@ -16663,9 +16687,12 @@ static void tcc_debug_finish (TCCState *s1, struct _debug_info *cur)
                         (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (1));
                     (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (8 + 1));
                     (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (DW_OP_addr));
-		    if (s->type == N_STSYM)
-		        dwarf_reloc(s1->dwarf_info_section, s1->dState->section_sym, 1);
-                    write64le(section_ptr_add((s1->dwarf_info_section), 8), (s->value));
+		    if (s->type == N_STSYM) {
+		        dwarf_reloca(s1->dwarf_info_section, s1->dState->section_sym, 1,
+		                     s->value, 8);
+		    } else {
+                        write64le(section_ptr_add((s1->dwarf_info_section), 8), (s->value));
+		    }
 		}
 		else {
                     (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (dwarf_sleb128_size((long)s->value) + 1));
@@ -16676,8 +16703,8 @@ static void tcc_debug_finish (TCCState *s1, struct _debug_info *cur)
             }
             tcc_free (cur->sym);
             (*(uint8_t*)section_ptr_add((s1->dwarf_info_section), 1) = (cur->child ? 22 : 23));
-            dwarf_reloc(s1->dwarf_info_section, s1->dState->section_sym, 1);
-            write64le(section_ptr_add((s1->dwarf_info_section), 8), (func_ind + cur->start));
+            dwarf_reloca(s1->dwarf_info_section, s1->dState->section_sym, 1,
+                         func_ind + cur->start, 8);
             write64le(section_ptr_add((s1->dwarf_info_section), 8), (cur->end - cur->start));
             tcc_debug_finish (s1, cur->child);
 	    if (cur->child)
@@ -16798,8 +16825,8 @@ static void tcc_debug_funcend(TCCState *s1, int size)
         dwarf_uleb128(s1->dwarf_info_section, s1->dState->dwarf_info.line);
 	tcc_debug_check_forw(s1, sym->type.ref, s1->dwarf_info_section->data_offset);
         write32le(section_ptr_add((s1->dwarf_info_section), 4), (n_debug_info - s1->dState->dwarf_info.start));
-        dwarf_reloc(s1->dwarf_info_section, s1->dState->section_sym, 1);
-        write64le(section_ptr_add((s1->dwarf_info_section), 8), (func_ind));
+        dwarf_reloca(s1->dwarf_info_section, s1->dState->section_sym, 1, func_ind,
+                     8);
         write64le(section_ptr_add((s1->dwarf_info_section), 8), (size));
         func_sib = s1->dwarf_info_section->data_offset;
         write32le(section_ptr_add((s1->dwarf_info_section), 4), (0));
@@ -18745,7 +18772,10 @@ static void relocate_syms(TCCState *s1, Section *symtab, int do_resolve)
             else
                 (tcc_enter_state(s1),_tcc_error_noabort)("unresolved reference to '%s'", name);
         } else if (sh_num < 0xff00) {
-            sym->st_value += s1->sections[sym->st_shndx]->sh_addr;
+            Section *sec = s1->sections[sym->st_shndx];
+            sym->st_value += sec->sh_addr;
+            if (do_resolve == 2 && (sec->sh_flags & (1 << 10)))
+                sym->st_value -= s1->tls_start;
         }
     found: ;
     }
@@ -19757,7 +19787,7 @@ void load(int r, SValue *sv)
         } else if ((ft & (~((0x00001000 | 0x00002000 | 0x00004000 | 0x00008000 | 0x00010000)|(((1U << (6+6)) - 1) << 20 | 0x0080)))) == (0)) {
             return;
         } else {
-            ((((ft & 0x000f) == 3) || ((ft & 0x000f) == 4) || ((ft & 0x000f) == 5) || ((ft & 0x000f) == 6)) ? (void)0 : __assert_func ("x86_64-gen.c", 472, ((void*)0), "((ft & VT_BTYPE) == VT_INT) || ((ft & VT_BTYPE) == VT_LLONG) || ((ft & VT_BTYPE) == VT_PTR) || ((ft & VT_BTYPE) == VT_FUNC)"));
+            ((((ft & 0x000f) == 3) || ((ft & 0x000f) == 4) || ((ft & 0x000f) == 5) || ((ft & 0x000f) == 6)) ? (void)0 : __assert_func ("x86_64-gen.c", 478, ((void*)0), "((ft & VT_BTYPE) == VT_INT) || ((ft & VT_BTYPE) == VT_LLONG) || ((ft & VT_BTYPE) == VT_PTR) || ((ft & VT_BTYPE) == VT_FUNC)"));
             ll = is64_type(ft);
             b = 0x8b;
         }
@@ -19813,17 +19843,17 @@ void load(int r, SValue *sv)
                     o(0x44 + ((r) & 7)*8);
                     o(0xf024);
                 } else {
-                    (((v >= TREG_XMM0) && (v <= TREG_XMM7)) ? (void)0 : __assert_func ("x86_64-gen.c", 551, ((void*)0), "(v >= TREG_XMM0) && (v <= TREG_XMM7)"));
+                    (((v >= TREG_XMM0) && (v <= TREG_XMM7)) ? (void)0 : __assert_func ("x86_64-gen.c", 563, ((void*)0), "(v >= TREG_XMM0) && (v <= TREG_XMM7)"));
                     if ((ft & 0x000f) == 8) {
                         o(0x100ff3);
                     } else {
-                        (((ft & 0x000f) == 9) ? (void)0 : __assert_func ("x86_64-gen.c", 555, ((void*)0), "(ft & VT_BTYPE) == VT_DOUBLE"));
+                        (((ft & 0x000f) == 9) ? (void)0 : __assert_func ("x86_64-gen.c", 567, ((void*)0), "(ft & VT_BTYPE) == VT_DOUBLE"));
                         o(0x100ff2);
                     }
                     o(0xc0 + ((v) & 7) + ((r) & 7)*8);
                 }
             } else if (r == TREG_ST0) {
-                (((v >= TREG_XMM0) && (v <= TREG_XMM7)) ? (void)0 : __assert_func ("x86_64-gen.c", 561, ((void*)0), "(v >= TREG_XMM0) && (v <= TREG_XMM7)"));
+                (((v >= TREG_XMM0) && (v <= TREG_XMM7)) ? (void)0 : __assert_func ("x86_64-gen.c", 573, ((void*)0), "(v >= TREG_XMM0) && (v <= TREG_XMM7)"));
                 o(0x110ff2);
                 o(0x44 + ((r) & 7)*8);
                 o(0xf024);
@@ -20408,7 +20438,7 @@ void gen_opf(int op)
                 gv(0x0002);
                 vswap();
             }
-            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 1942, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
+            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 1954, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
             if (op == 0x94 || op == 0x95)
                 opc = 0x2e0f;
             else
@@ -20420,7 +20450,7 @@ void gen_opf(int op)
             vset_VT_CMP(op | 0x100);
             vtop->cmp_r = op;
         } else {
-            (((vtop->type.t & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1956, ((void*)0), "(vtop->type.t & VT_BTYPE) != VT_LDOUBLE"));
+            (((vtop->type.t & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1968, ((void*)0), "(vtop->type.t & VT_BTYPE) != VT_LDOUBLE"));
             switch(op) {
             default:
             case '+':
@@ -20438,7 +20468,7 @@ void gen_opf(int op)
             }
             ft = vtop->type.t;
             fc = vtop->c.i;
-            (((ft & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1974, ((void*)0), "(ft & VT_BTYPE) != VT_LDOUBLE"));
+            (((ft & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1986, ((void*)0), "(ft & VT_BTYPE) != VT_LDOUBLE"));
             if ((vtop->r & 0x003f) == 0x0031) {
                 SValue v1;
                 r = get_reg(0x0001);
@@ -20450,12 +20480,17 @@ void gen_opf(int op)
                 fc = 0;
                 vtop->r = r | 0x0100;
             }
-            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 1989, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
+            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 2001, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
             if (swapped) {
-                ((vtop->r & 0x0100) ? (void)0 : __assert_func ("x86_64-gen.c", 1991, ((void*)0), "vtop->r & VT_LVAL"));
+                ((vtop->r & 0x0100) ? (void)0 : __assert_func ("x86_64-gen.c", 2003, ((void*)0), "vtop->r & VT_LVAL"));
                 gv(0x0002);
                 vswap();
                 fc = vtop->c.i;
+            }
+            if ((vtop->r & 0x0100) && vtop->sym
+                && (vtop->sym->type.t & 0x00010000)) {
+                gv(0x0002);
+                fc = 0;
             }
             if ((ft & 0x000f) == 9) {
                 o(0xf2);
@@ -20586,7 +20621,7 @@ void gen_cvt_ftoi(int t)
     } else if (bt == 9) {
         o(0xf2);
     } else {
-        ((0) ? (void)0 : __assert_func ("x86_64-gen.c", 2146, ((void*)0), "0"));
+        ((0) ? (void)0 : __assert_func ("x86_64-gen.c", 2166, ((void*)0), "0"));
     }
     orex(size == 8, r, 0, 0x2c0f);
     o(0xc0 + ((vtop->r) & 7) + ((r) & 7)*8);
@@ -20770,7 +20805,15 @@ static void relocate(TCCState *s1, Elf64_Rela *rel, int type, unsigned char *ptr
             add64le(ptr, s1->got->sh_addr - addr + rel->r_addend);
             break;
         case 22:
-            add32le(ptr, val - s1->got->sh_addr);
+            {
+                struct sym_attr *attr = get_sym_attr(s1, sym_index, 0);
+                Elf64_Sym *sym = &((Elf64_Sym *)s1->symtab_section->data)[sym_index];
+                if (!(s1->output_type & 4)
+                    && sym->st_shndx != 0)
+                    write64le(s1->got->data + attr->got_offset,
+                              sym->st_value - s1->tls_end);
+                add32le(ptr, s1->got->sh_addr + attr->got_offset - addr - 4);
+            }
             break;
         case 3:
             add32le(ptr, get_sym_attr(s1, sym_index, 0)->got_offset);
@@ -24528,6 +24571,7 @@ static int tcc_compile(TCCState *s1, int filetype, const char *str, int fd)
     dynarray_reset(&s1->sysinclude_paths, &s1->nb_sysinclude_paths);
     tcc_free(s1->tcc_lib_path);
     tcc_free(s1->soname);
+    tcc_free(s1->version_script);
     tcc_free(s1->rpath);
     tcc_free(s1->elfint);
     tcc_free(s1->elf_entryname);
@@ -24859,6 +24903,8 @@ static int tcc_set_linker(TCCState *s, const char *optarg)
             (s->filetype = r > 0 ? s->filetype | 0x80 : s->filetype & ~0x80);
         } else if (link_option(&o, "znodelete")) {
             s->znodelete = 1;
+        } else if (link_option(&o, "version-script=")) {
+            tcc_set_str(&s->version_script, o.arg);
         } else if (link_option(&o, "large-address-aware")) {
             s->pe_characteristics |= 0x20;
         } else if (!!(r = link_option(&o, "?dynamicbase"))) {
@@ -25948,10 +25994,10 @@ static const char help2[] =
     ;
 static const char version[] =
     "tcc version ""0.9.28rc"
-    " ""b7ae3b8f9aa993afbf320dd05a364be9078f4019"
+    " ""b7a8485f1fcf3d9f1c9673edab15a76a04a17713"
     " ("
         "x86_64"
-        " Cygwin"
+        " Windows"
     ")\n"
     ;
 static void print_dirs(const char *msg, char **paths, int nb_paths)

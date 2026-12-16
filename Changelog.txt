@@ -2,6 +2,30 @@
                                  CHANGELOG
 ================================================================================
 
+Date: 16.12.2026
+
+Changes:
+
+	- Updated the main tcc.c source file.
+	- Updated the main tcc4cyg.c source file.
+	- Updated the x86_64-win32-tcc.exe bootstrap compiler.
+	- Updated doc files.
+
+---------------------------------------------------------------------------
+
+Snapshot:
+
+	Add boundcheckig symbols to dynamic symbols. (mob)
+
+Reference information:
+
+	Branch: mob
+	Tree:   b7a8485f1fcf3d9f1c9673edab15a76a04a17713
+	Source:
+	https://repo.or.cz/tinycc.git/snapshot/6b8bc7fc03fc49d4bbf85bf675b17a3eba4ff634.tar.gz
+
+================================================================================
+
 Date: 30.11.2026
 
 Changes:
