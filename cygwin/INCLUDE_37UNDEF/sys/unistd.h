@@ -13,7 +13,7 @@ extern "C" {
 #include <sys/_types.h>
 #include <stddef.h>
 
-extern char **environ;
+extern char **environ __declspec(dllimport);
 
 void	_exit (int __status) _ATTRIBUTE ((__noreturn__));
 
