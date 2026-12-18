@@ -56,7 +56,7 @@ __cpuset_zero_s (__size_t siz, cpu_set_t *set)
 #else
   siz /= sizeof (__cpu_mask);
   while (siz > 0)
-    set->_bits[--siz] = 0;
+    set->__bits[--siz] = 0;
 #endif
 }
 
