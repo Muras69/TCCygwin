@@ -2,6 +2,31 @@
                                  CHANGELOG
 ================================================================================
 
+Date: 19.12.2026
+
+Changes:
+
+	- Changing 'set->_bits[--siz] = 0;' to 'set->__bits[--siz] = 0;' in
+	  file 'INCLUDE_36UNDEF/sys/cpuset.h', line: 59.
+
+	- Changing '#if defined(_USE_LONG_TIME_T) || __LONG_MAX__ > 0x7fffffffL'
+	  to '#if __LONG_MAX__ > 0x7fffffffL' in
+	  file 'INCLUDE_36UNDEF/sys/_types.h', line: 184.
+
+	- Changing 'char      *basename (char *) __asm__(__ASMNAME("basename"));'
+	  to 'char      *basename (char *);' in file 'INCLUDE_36UNDEF/libgen.h',
+	  line: 29.
+
+	- Changing 'extern char **environ;' to 'extern
+	  char **environ __declspec(dllimport);' in
+	  file 'INCLUDE_36UNDEF/sys/unistd.h', line: 16.
+
+	- Changing 'extern char **environ;' to 'extern
+	  char **environ __declspec(dllimport);' in
+	  file 'INCLUDE_37UNDEF/sys/unistd.h', line: 16.
+
+================================================================================
+
 Date: 16.12.2026
 
 Changes:
