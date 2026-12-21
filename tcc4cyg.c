@@ -73,7 +73,7 @@ typedef struct
 } _mbstate_t;
 typedef void *_iconv_t;
 typedef	unsigned long	__clock_t;
-typedef	long	__time_t;
+typedef __int_least64_t  __time_t;
 typedef	unsigned long	__clockid_t;
 typedef	long		__daddr_t;
 typedef	unsigned long	__timer_t;
@@ -1126,7 +1126,7 @@ __bswap64(__uint64_t _x)
 }
 typedef unsigned long __sigset_t;
 typedef	__suseconds_t	suseconds_t;
-typedef	long	time_t;
+typedef	__int_least64_t	time_t;
 struct timeval {
 	time_t		tv_sec;
 	suseconds_t	tv_usec;
@@ -1898,7 +1898,7 @@ extern void _longjmp (jmp_buf, int) __attribute__ ((__noreturn__));
 extern int _setjmp (jmp_buf);
 void	longjmp (jmp_buf __jmpb, int __retval) ;
 int	setjmp (jmp_buf __jmpb) ;
-extern char **environ;
+extern char **environ __attribute__((dllimport));
 void	_exit (int __status) ;
 int	access (const char *__path, int __amode);
 unsigned  alarm (unsigned __secs);

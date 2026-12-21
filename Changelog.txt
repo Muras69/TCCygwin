@@ -2,6 +2,16 @@
                                  CHANGELOG
 ================================================================================
 
+Date: 21.12.2026
+
+Changes:
+
+	- Updated the BUILD_TCCygwin.bat.
+	- Updated the BUILD_TCC4CYG.bat.
+	- Updated the main tcc4cyg.c source file.
+
+================================================================================
+
 Date: 19.12.2026
 
 Changes:

@@ -6,10 +6,10 @@ cd /d "%~dp0"
 call BUILD_TCC_bootstrapping.bat
 
 if exist TCCygwin-3.6.12-1 rmdir /Q /S TCCygwin-3.6.12-1
-if exist TCCygwin-3.7.0-0.655 rmdir /Q /S TCCygwin-3.7.0-0.655
+if exist TCCygwin-3.7.0-0.692 rmdir /Q /S TCCygwin-3.7.0-0.692
 
 mkdir TCCygwin-3.6.12-1\lib TCCygwin-3.6.12-1\include
-mkdir TCCygwin-3.7.0-0.655\lib TCCygwin-3.7.0-0.655\include
+mkdir TCCygwin-3.7.0-0.692\lib TCCygwin-3.7.0-0.692\include
 
 x86_64-win32-tcc\x86_64-win32-tcc -nostdinc -D__CYGWIN__ tcc.c -o x86_64-win32-tcc.exe
 
@@ -30,34 +30,34 @@ cd libtcc\
 move x86_64-win32-libtcc1.a ..\TCCygwin-3.6.12-1\lib\
 ..\x86_64-win32-tcc\x86_64-win32-tcc -nostdinc -nostdlib -DCYGWIN_VERSION_DLL_MAJOR=3007 -DCYGWIN_VERSION_DLL_MINOR=0 -DCYGWIN_VERSION_API_MAJOR=0 -DCYGWIN_VERSION_API_MINOR=362 -c ..\cygwin\crt0.c -o crt0.o
 ..\x86_64-win32-tcc\x86_64-win32-tcc -ar rcs x86_64-win32-libtcc1.a chkstk.o crt0.o libtcc1.o alloca.o builtin.o atomic.o stdatomic.o winex.o dllcrt1.o dllmain.o
-move x86_64-win32-libtcc1.a ..\TCCygwin-3.7.0-0.655\lib\
+move x86_64-win32-libtcc1.a ..\TCCygwin-3.7.0-0.692\lib\
 
 del *.o
 
 cd ..
 
 xcopy /E /Q /Y cygwin\INCLUDE_36UNDEF TCCygwin-3.6.12-1\include
-xcopy /E /Q /Y cygwin\INCLUDE_36UNDEF TCCygwin-3.7.0-0.655\include
-xcopy /E /Q /Y cygwin\INCLUDE_37UNDEF TCCygwin-3.7.0-0.655\include
+xcopy /E /Q /Y cygwin\INCLUDE_36UNDEF TCCygwin-3.7.0-0.692\include
+xcopy /E /Q /Y cygwin\INCLUDE_37UNDEF TCCygwin-3.7.0-0.692\include
 
 copy cygwin\kernel32.def TCCygwin-3.6.12-1\lib
-copy cygwin\kernel32.def TCCygwin-3.7.0-0.655\lib
+copy cygwin\kernel32.def TCCygwin-3.7.0-0.692\lib
 
 copy cygwin\CYGWIN1_36UNDEF.def TCCygwin-3.6.12-1\lib\cygwin1.def
-copy cygwin\CYGWIN1_37UNDEF.def TCCygwin-3.7.0-0.655\lib\cygwin1.def
+copy cygwin\CYGWIN1_37UNDEF.def TCCygwin-3.7.0-0.692\lib\cygwin1.def
 
 copy x86_64-win32-tcc.exe TCCygwin-3.6.12-1\
-copy x86_64-win32-tcc.exe TCCygwin-3.7.0-0.655\
+copy x86_64-win32-tcc.exe TCCygwin-3.7.0-0.692\
 del x86_64-win32-tcc.exe
 
 xcopy /E /Q /Y doc\ TCCygwin-3.6.12-1\doc\
-xcopy /E /Q /Y doc\ TCCygwin-3.7.0-0.655\doc\
+xcopy /E /Q /Y doc\ TCCygwin-3.7.0-0.692\doc\
 
 mkdir TCCygwin-3.6.12-1\examples
-mkdir TCCygwin-3.7.0-0.655\examples
+mkdir TCCygwin-3.7.0-0.692\examples
 
 xcopy /E /Q /Y cygwin\examples TCCygwin-3.6.12-1\examples
-xcopy /E /Q /Y cygwin\examples TCCygwin-3.7.0-0.655\examples
+xcopy /E /Q /Y cygwin\examples TCCygwin-3.7.0-0.692\examples
 
 rmdir /Q /S x86_64-win32-tcc\lib
 
