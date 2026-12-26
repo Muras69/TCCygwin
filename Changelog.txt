@@ -2,6 +2,30 @@
                                  CHANGELOG
 ================================================================================
 
+Date: 26.12.2026
+
+Changes:
+
+	- Updated the main tcc.c source file.
+	- Updated the main tcc4cyg.c source file.
+	- Updated the x86_64-win32-tcc.exe bootstrap compiler.
+	- Updated doc files.
+
+---------------------------------------------------------------------------
+
+Snapshot:
+
+	riscv64-link: fix signed range checks for JAL, CALL, PCREL_HI20, and GOT_HI20
+
+Reference information:
+
+	Branch: mob
+	Tree:   47934f19ec57d21e4bedac3dcd311ee544859403
+	Source:
+	https://repo.or.cz/tinycc.git/snapshot/99bb05f00fa6494edb695c2e4df8140ef85e9c0a.tar.gz
+
+================================================================================
+
 Date: 21.12.2026
 
 Changes:

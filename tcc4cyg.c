@@ -3629,6 +3629,7 @@ struct TCCState {
     int nb_sym_attrs;
     Elf64_Rela *qrel;
     Elf64_Addr tls_start, tls_end;
+    int has_static_tls;
     int seen_execstack;
     int pe_subsystem;
     unsigned pe_characteristics;
@@ -10573,6 +10574,7 @@ static void gen_op(int op)
     int t1, t2, bt1, bt2, t;
     CType type1, combtype;
     int op_class = op;
+    int ptr_unaligned;
     if (op == 0x8b || op == '>' || op == '<')
         op_class = 'S';
     else if ((op >= 0x90 && op <= 0x9f))
@@ -10619,6 +10621,7 @@ op_err:
                 t = t1, t1 = t2, t2 = t;
                 bt2 = bt1;
             }
+            ptr_unaligned = vtop[-1].r & 0x2000;
             type1 = vtop[-1].type;
             vpush_type_size(pointed_type(&vtop[-1].type), &align);
             vtop->type.t &= ~0x0010;
@@ -10628,6 +10631,8 @@ op_err:
             }
             type1.t &= ~(0x0040|0x0400);
             vtop->type = type1;
+            if (ptr_unaligned)
+                vtop->r |= 0x2000;
         }
     } else {
         if (is_float(combtype.t)
@@ -10964,6 +10969,22 @@ static int type_qualifiers(CType *type)
         type = pointed_type(type);
     return type->t & (0x0100 | 0x0200);
 }
+static int test_constant(CType *type)
+{
+    while (type->t & 0x0040)
+        type = pointed_type(type);
+    if ((type->t & 0x0100)
+        || ((type->t & 0x000f) == 7
+            && type->ref->type.t & 0x0100
+            ))
+        return 1;
+    return 0;
+}
+static void test_writable(CType *type)
+{
+    if (test_constant(type))
+        _tcc_warning("assignment of read-only location");
+}
 static void mk_pointer(CType *type)
 {
     Sym *s;
@@ -10983,21 +11004,6 @@ static void cast_error(CType *st, CType *dt)
 {
     type_incompatibility_error(st, dt, "cannot convert '%s' to '%s'");
 }
-static int has_const_member(CType *type)
-{
-    Sym *s, *f;
-    if (type->t & 0x0040)
-        return has_const_member(pointed_type(type));
-    if ((type->t & 0x000f) != 7)
-        return 0;
-    s = type->ref;
-    for (f = s->next; f; f = f->next) {
-        if ((type_qualifiers(&f->type) & 0x0100)
-            || has_const_member(&f->type))
-            return 1;
-    }
-    return 0;
-}
 static void verify_assign_cast(CType *dt)
 {
     CType *st, *type1, *type2;
@@ -11005,10 +11011,6 @@ static void verify_assign_cast(CType *dt)
     st = &vtop->type;
     dbt = dt->t & 0x000f;
     sbt = st->t & 0x000f;
-    if ((dt->t & 0x0100)
-        || (dbt == 7 && has_const_member(dt))
-        )
-        _tcc_warning("assignment of read-only location");
     switch(dbt) {
     case 0:
         if (sbt != dbt)
@@ -11176,7 +11178,7 @@ static void vstore(void)
                 sv.c.i = vtop[-1].c.i;
 		sv.sym = ((void*)0);
                 load(r, &sv);
-                vtop[-1].r = r | 0x0100;
+                vtop[-1].r = r | 0x0100 | (vtop[-1].r & 0x2000);
             }
             r = vtop->r & 0x003f;
             if ((R2_RET(dbt) != 0x0030)) {
@@ -11197,6 +11199,7 @@ static void vstore(void)
 static void inc(int post, int c)
 {
     test_lvalue();
+    test_writable(&vtop->type);
     vdup();
     if (post) {
         gv_dup();
@@ -11508,7 +11511,7 @@ static void struct_layout(CType *type, AttributeDef *ad)
         }
         if (a)
             align = a;
-        if (type->ref->type.t == (1 << 20 | 7)) {
+        if (((type->ref->type.t & ((((1U << (6+6)) - 1) << 20 | 0x0080)|0x000f)) == (1 << 20 | 7))) {
 	    if (pcc && bit_size >= 0)
 	        size = (bit_size + 7) >> 3;
 	    offset = 0;
@@ -11667,7 +11670,7 @@ static void struct_decl(CType *type, int u)
     if (v) {
         s = struct_find(v);
         if (s && (s->sym_scope == local_scope || (tok != '{' && tok != ';'))) {
-            if (u == s->type.t)
+            if (u == (s->type.t & ~0x0100))
                 goto do_decl;
             if (u == (2 << 20) && ((s->type.t & (((1U << (6+6)) - 1) << 20 | 0x0080)) == (2 << 20)))
                 goto do_decl;
@@ -11683,7 +11686,7 @@ static void struct_decl(CType *type, int u)
     s = sym_push(v | 0x40000000, &type1, 0, bt ? 0 : -1);
     s->r = 0;
 do_decl:
-    type->t = s->type.t;
+    type->t = s->type.t & ~0x0100;
     type->ref = s;
     if (tok == '{') {
         next();
@@ -11850,6 +11853,8 @@ do_decl:
                         *ps = ss;
                         ps = &ss->next;
                     }
+                    if (test_constant(&type1))
+                        s->type.t |= 0x0100;
                     if (tok == ';' || tok == (-1))
                         break;
                     skip(',');
@@ -12125,6 +12130,8 @@ static int parse_btype(CType *type, AttributeDef *ad, int ignore_label)
         type_found = 1;
     }
 the_end:
+    if ((t & (0x00010000 | 0x00004000)) == (0x00010000 | 0x00004000))
+        _tcc_error("'_Thread_local' used with 'typedef'");
     if (tcc_state->char_is_unsigned) {
         if ((t & (0x0020|0x000f)) == 1)
             t |= 0x0010;
@@ -12329,7 +12336,7 @@ check:
         type->ref = s;
         type->t |= array_qualifiers;
         if (vla_array_str) {
-	    if ((t1 & 0x0400) && (td & 8))
+	    if ((t1 & 0x0400) && (td & (8 | 16)))
 	        s->vla_array_str = vla_array_str;
 	    else
 	        tok_str_free_str(vla_array_str);
@@ -12380,6 +12387,7 @@ static CType *type_decl(CType *type, AttributeDef *ad, int *v, int td)
 	if (!post_type(type, ad, 0, td)) {
 	    parse_attribute(ad);
 	    post = type_decl(type, ad, v, td);
+	    td |= 16;
 	    skip(')');
 	} else
 	  goto abstract;
@@ -12434,9 +12442,7 @@ static void gfunc_param_typed(Sym *func, Sym *arg)
     } else if (arg == ((void*)0)) {
         _tcc_error("too many arguments to function");
     } else {
-        type = arg->type;
-        type.t &= ~0x0100;
-        gen_assign_cast(&type);
+        gen_assign_cast(&arg->type);
     }
 }
 static void expr_type(CType *type, void (*expr_fn)(void))
@@ -12570,11 +12576,10 @@ static void parse_atomic(int atok)
                 _tcc_error("pointer target type mismatch in argument %d", arg + 1);
             gen_assign_cast(atom_ptr);
             break;
-        case 'v':
-            gen_assign_cast(atom);
-            break;
         case 'l':
             indir();
+        case 'v':
+            test_writable(atom);
             gen_assign_cast(atom);
             break;
         case 's':
@@ -12752,8 +12757,10 @@ static void unary(void)
             test_lvalue();
         if (vtop->sym)
           vtop->sym->a.addrtaken = 1;
+        t = vtop->type.t;
         mk_pointer(&vtop->type);
-        gaddrof();
+        if (!(t & 0x0400))
+            gaddrof();
         break;
     case '!':
         next();
@@ -13059,13 +13066,17 @@ special_math_val:
             inc(1, tok);
             next();
         } else if (tok == '.' || tok == 0xa0) {
-            int qualifiers, cumofs;
+            int qualifiers, cumofs, unaligned, align, type_align;
             if (tok == 0xa0)
                 indir();
             qualifiers = vtop->type.t & (0x0100 | 0x0200);
             test_lvalue();
             next();
 	    s = find_field(&vtop->type, tok, &cumofs);
+            type_size(&vtop->type, &type_align);
+            type_size(&s->type, &align);
+            unaligned = align > 1
+                && (type_align < align || (cumofs & (align - 1)));
             gaddrof();
             vtop->type = char_pointer_type;
             vpushi(cumofs);
@@ -13076,6 +13087,8 @@ special_math_val:
             if (!(vtop->type.t & 0x0040)) {
                 vtop->r |= 0x0100;
             }
+            if (unaligned)
+                vtop->r |= 0x2000;
             next();
         } else if (tok == '[') {
             next();
@@ -13412,6 +13425,7 @@ static void expr_eq(void)
     expr_cond();
     if ((t = tok) == '=' || (t >= 0xb0 && t <= 0xb9)) {
         test_lvalue();
+        test_writable(&vtop->type);
         next();
         if (t == '=') {
             expr_eq();
@@ -14107,7 +14121,7 @@ static void init_assert(init_params *p, int offset)
 {
     if (p->sec ? !(nocode_wanted > 0) && offset > p->sec->data_offset
                : !nocode_wanted && offset > p->local_offset)
-        _tcc_error("internal compiler error in %s:%d: %s", __FUNCTION__,7687,"initializer overflow");
+        _tcc_error("internal compiler error in %s:%d: %s", __FUNCTION__,7704,"initializer overflow");
 }
 static void init_putz(init_params *p, unsigned long c, int size)
 {
@@ -14298,19 +14312,18 @@ static void init_putv(init_params *p, CType *type, unsigned long c)
 {
     int bt;
     void *ptr;
-    CType dtype;
     int size, align;
     Section *sec = p->sec;
     uint64_t val;
-    dtype = *type;
-    dtype.t &= ~0x0100;
     size = type_size(type, &align);
     if (type->t & 0x0080)
         size = ((((type->t) >> 20) & 0x3f) + (((type->t) >> (20 + 6)) & 0x3f) + 7) / 8;
     init_assert(p, c + size);
     if (sec) {
-        gen_assign_cast(&dtype);
+        gen_assign_cast(type);
         bt = type->t & 0x000f;
+        if ((vtop->r & 0x0200) && (vtop->sym->type.t & 0x00010000))
+            _tcc_error("initializer element is not constant");
         if ((vtop->r & 0x0200)
             && bt != 5
             && (bt != (8 == 8 ? 4 : 3)
@@ -14405,7 +14418,7 @@ static void init_putv(init_params *p, CType *type, unsigned long c)
 	}
         vtop--;
     } else {
-        vset(&dtype, 0x0032|0x0100, c);
+        vset(type, 0x0032|0x0100, c);
         vswap();
         vstore();
         vpop();
@@ -14519,7 +14532,7 @@ static void decl_initializer(init_params *p, CType *type, unsigned long c, int f
 		    if (no_oblock && len >= n*size1)
 		        break;
 		} else {
-		    if (s->type.t == (1 << 20 | 7))
+		    if (((s->type.t & ((((1U << (6+6)) - 1) << 20 | 0x0080)|0x000f)) == (1 << 20 | 7)))
 		        f = ((void*)0);
 		    else
 		        f = f->next;
@@ -14696,18 +14709,23 @@ static void decl_initializer_alloc(CType *type, AttributeDef *ad, int r,
 		sec = tcc_state->data_section;
             } else if (tcc_state->nocommon)
                 sec = tcc_state->bss_section;
-        } else if (ad->new_section) {
-            if (!is_const) {
-                sec->sh_flags |= (1 << 0);
-                if (!has_init)
+        } else {
+            if (type->t & 0x00010000)
+                sec->sh_flags |= (1 << 1) | (1 << 0) | (1 << 10);
+            if (ad->new_section) {
+                if (!is_const) {
+                    sec->sh_flags |= (1 << 0);
+                    if (!has_init)
+                        sec->sh_type = 8;
+                } else if ((type->t & 0x00010000) && !has_init)
                     sec->sh_type = 8;
-            }
-        } else if (has_init && sec->sh_type == 8) {
-            sec->sh_type = 1;
-            section_realloc(sec, sec->data_offset);
-            if (sym && sym->c) {
-                addr = elfsym(sym)->st_value;
-                goto do_init;
+            } else if (has_init && sec->sh_type == 8) {
+                sec->sh_type = 1;
+                section_realloc(sec, sec->data_offset);
+                if (sym && sym->c) {
+                    addr = elfsym(sym)->st_value;
+                    goto do_init;
+                }
             }
         }
         if (sec) {
@@ -14766,8 +14784,9 @@ static void func_vla_arg_code(Sym *arg)
 {
     int align;
     TokenString *vla_array_tok = ((void*)0);
-    if (arg->type.ref)
-        func_vla_arg_code(arg->type.ref);
+    if ((arg->type.t & 0x000f) != 5)
+        return;
+    func_vla_arg_code(arg->type.ref);
     if ((arg->type.t & 0x0400) && arg->type.ref->vla_array_str) {
 	loc -= type_size(&int_type, &align);
 	loc &= -align;
@@ -14792,8 +14811,7 @@ static void func_vla_arg(Sym *sym)
 {
     Sym *arg;
     for (arg = sym->type.ref->next; arg; arg = arg->next)
-        if ((arg->type.t & 0x000f) == 5 && (arg->type.ref->type.t & 0x0400))
-            func_vla_arg_code(arg->type.ref);
+        func_vla_arg_code(arg);
 }
 static Sym *gfunc_set_param(Sym *s, int c, int byref)
 {
@@ -14992,6 +15010,9 @@ static int decl(int l)
             type = btype;
 	    ad = adbase;
             type_decl(&type, &ad, &v, l == 0x0033 ? 2 | 4 : 2);
+            if ((type.t & 0x00010000) && (l == 0x0032 || l == 0x0034)
+                && !(type.t & (0x00002000 | 0x00001000)))
+                _tcc_error("'_Thread_local' requires 'static' or 'extern'");
             if ((type.t & 0x000f) == 6) {
                 if ((type.t & 0x00002000) && (l != 0x0030))
                     _tcc_error("function without file scope cannot be static");
@@ -15110,7 +15131,7 @@ static int decl(int l)
                         type.t &= ~0x00001000;
                         if (has_init)
                             next();
-                        else if (l == 0x0030)
+                        else if (l == 0x0030 && !(type.t & 0x00010000))
                             type.t |= 0x00001000;
                         decl_initializer_alloc(&type, &ad, r, has_init, v, l);
                     }
@@ -20438,7 +20459,7 @@ void gen_opf(int op)
                 gv(0x0002);
                 vswap();
             }
-            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 1954, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
+            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 1955, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
             if (op == 0x94 || op == 0x95)
                 opc = 0x2e0f;
             else
@@ -20450,7 +20471,7 @@ void gen_opf(int op)
             vset_VT_CMP(op | 0x100);
             vtop->cmp_r = op;
         } else {
-            (((vtop->type.t & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1968, ((void*)0), "(vtop->type.t & VT_BTYPE) != VT_LDOUBLE"));
+            (((vtop->type.t & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1969, ((void*)0), "(vtop->type.t & VT_BTYPE) != VT_LDOUBLE"));
             switch(op) {
             default:
             case '+':
@@ -20468,7 +20489,7 @@ void gen_opf(int op)
             }
             ft = vtop->type.t;
             fc = vtop->c.i;
-            (((ft & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1986, ((void*)0), "(ft & VT_BTYPE) != VT_LDOUBLE"));
+            (((ft & 0x000f) != 10) ? (void)0 : __assert_func ("x86_64-gen.c", 1987, ((void*)0), "(ft & VT_BTYPE) != VT_LDOUBLE"));
             if ((vtop->r & 0x003f) == 0x0031) {
                 SValue v1;
                 r = get_reg(0x0001);
@@ -20480,9 +20501,9 @@ void gen_opf(int op)
                 fc = 0;
                 vtop->r = r | 0x0100;
             }
-            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 2001, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
+            ((!(vtop[-1].r & 0x0100)) ? (void)0 : __assert_func ("x86_64-gen.c", 2002, ((void*)0), "!(vtop[-1].r & VT_LVAL)"));
             if (swapped) {
-                ((vtop->r & 0x0100) ? (void)0 : __assert_func ("x86_64-gen.c", 2003, ((void*)0), "vtop->r & VT_LVAL"));
+                ((vtop->r & 0x0100) ? (void)0 : __assert_func ("x86_64-gen.c", 2004, ((void*)0), "vtop->r & VT_LVAL"));
                 gv(0x0002);
                 vswap();
                 fc = vtop->c.i;
@@ -20621,7 +20642,7 @@ void gen_cvt_ftoi(int t)
     } else if (bt == 9) {
         o(0xf2);
     } else {
-        ((0) ? (void)0 : __assert_func ("x86_64-gen.c", 2166, ((void*)0), "0"));
+        ((0) ? (void)0 : __assert_func ("x86_64-gen.c", 2167, ((void*)0), "0"));
     }
     orex(size == 8, r, 0, 0x2c0f);
     o(0xc0 + ((vtop->r) & 7) + ((r) & 7)*8);
@@ -25994,7 +26015,7 @@ static const char help2[] =
     ;
 static const char version[] =
     "tcc version ""0.9.28rc"
-    " ""b7a8485f1fcf3d9f1c9673edab15a76a04a17713"
+    " ""47934f19ec57d21e4bedac3dcd311ee544859403"
     " ("
         "x86_64"
         " Windows"
