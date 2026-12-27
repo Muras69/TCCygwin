@@ -6,7 +6,7 @@ Date: 27.12.2026
 
 Changes:
 
-	- Added file cygwin/examples/openblas_test/OpenBLAS.md
+	- Added file cygwin/examples/openblas_test/README.md
 	- Added source file cygwin/examples/openblas_test/cblas_test.c
 	- Added source file cygwin/examples/openblas_test/lapacke_test.c
 	- Added source file cygwin/examples/openblas_test/mix_expm.c
