@@ -2,6 +2,29 @@
                                  CHANGELOG
 ================================================================================
 
+Date: 27.12.2026
+
+Changes:
+
+	- Added file cygwin/examples/openblas_test/OpenBLAS.md
+	- Added source file cygwin/examples/openblas_test/cblas_test.c
+	- Added source file cygwin/examples/openblas_test/lapacke_test.c
+	- Added source file cygwin/examples/openblas_test/mix_expm.c
+
+	- Added source file cygwin/examples/clock_test/clock_test.c
+	- Added source file cygwin/examples/clock_test/clock_concurrent_stress.c
+	- Added source file cygwin/examples/clock_test/clock_contention_v1.c
+	- Added source file cygwin/examples/clock_test/clock_contention_v2.c
+	- Added source file cygwin/examples/clock_test/clock_histogram.c
+	- Added source file cygwin/examples/clock_test/clock_precision.c
+	- Added source file cygwin/examples/clock_test/clock_pthread.c
+	- Added source file cygwin/examples/clock_test/clock_repeatability.c
+	- Added source file cygwin/examples/clock_test/clock_stress.c
+
+	- Added source file cygwin/examples/environ_test.c
+
+================================================================================
+
 Date: 26.12.2026
 
 Changes:
@@ -9,7 +32,6 @@ Changes:
 	- Updated the main tcc.c source file.
 	- Updated the main tcc4cyg.c source file.
 	- Updated the x86_64-win32-tcc.exe bootstrap compiler.
-	- Updated doc files.
 
 ---------------------------------------------------------------------------
 
